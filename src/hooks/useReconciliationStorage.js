@@ -4,13 +4,17 @@ import { reconcileAsync } from '../utils/matchingEngine';
 
 const EMPTY_SUMMARY = {
   totalTransaksi: 0,
+  activeTransaksi: 0,
   matched: 0,
   perluReview: 0,
   belumDiambil: 0,
+  pengecualian: 0,
   totalNominal: 0,
   matchedNominal: 0,
   reviewNominal: 0,
   unmatchedNominal: 0,
+  pengecualianNominal: 0,
+  pengecualianDebetNominal: 0,
   matchPercentage: 0,
   blokWanita: null,
 };

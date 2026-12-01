@@ -57,7 +57,7 @@ export default function UploadSection({
           <li>Upload file <strong>DataQlola</strong> (kolom J = Deskripsi, kolom M = Nominal/MUTASI_KREDIT)</li>
           <li>Upload file <strong>Buku Bank</strong> (kolom C = Deskripsi, kolom E = Nama Penerima, kolom F = Nominal)</li>
           <li>Opsional: upload file <strong>Blok Wanita</strong> untuk mengecek apakah transaksi tercatat pada rekap penarikan tunai</li>
-          <li>Klik <strong>Proses Rekonsiliasi</strong>, lalu lihat hasil di tab <strong>Semua</strong>, <strong>Cocok</strong>, <strong>Perlu Review</strong>, dan <strong>Belum Diambil</strong></li>
+          <li>Klik <strong>Proses Rekonsiliasi</strong>, lalu lihat hasil di tab <strong>Semua</strong>, <strong>Cocok</strong>, <strong>Perlu Review</strong>, <strong>Belum Diambil</strong>, dan <strong>Pengecualian</strong></li>
         </ol>
       </div>
 

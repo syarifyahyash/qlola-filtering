@@ -31,6 +31,7 @@ export default function App() {
   const tableFilter = activeTab === 'matched' ? 'matched'
     : activeTab === 'review' ? 'review'
     : activeTab === 'belum' ? 'belum'
+    : activeTab === 'pengecualian' ? 'pengecualian'
     : 'all';
 
   // Proses manual: pindah ke tab hasil, overlay progres akan menutupi tabel

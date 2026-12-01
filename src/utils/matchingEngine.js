@@ -84,15 +84,59 @@ function normalizeDesc(str) {
 }
 
 /**
+ * Pola tanggal/jam di awal deskripsi Buku Bank / Blok Wanita.
+ * Contoh: "30/11/2026 14:23:21", "1/11/2026 6:47:39 AM", "04/11/2026 03:04:41 -".
+ */
+const LEADING_DATE_TIME_RE =
+  /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?\s*(?:[-–]\s*)?/i;
+
+/** Cadangan bila tanggal tertulis tanpa jam, mis. "30/11/2026 - ...". */
+const LEADING_DATE_RE = /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\s*(?:[-–]\s*)?/i;
+
+/**
+ * Hapus suffix kode teller/user dan nominal di akhir deskripsi.
+ * Contoh:
+ *  - " ... 0371897 - 250,000.00"
+ *  - " ... 8888683 1,000,000. (DI BAGI DUA 500.000 RIBUAN"
+ *  - " ... 8888690 200,000.00"
+ *  - " ... 100.000"
+ */
+function stripTellerAndAmount(str) {
+  return str
+    .replace(/\s+\d{5,8}\s*[-–]\s*[\d.,]+(?:\.00)?(?:\s+\(?DI\s*BAGI.*)?$/i, '')
+    .replace(/\s+\d{5,8}\s+[\d.,]+(?:\.00)?(?:\s+\(?DI\s*BAGI.*)?$/i, '')
+    .replace(/\s+[\d.,]{5,}$/i, '');
+}
+
+/**
+ * Ekstrak deskripsi transaksi murni.
+ *
+ * Deskripsi di Buku Bank dan Blok Wanita memiliki format yang tidak seragam:
+ * sebagian diawali tanggal/jam, sebagian multiline, dan sebagian diakhiri
+ * kode teller + nominal. Semua variasi tersebut dinormalisasi agar dapat
+ * dibandingkan dengan deskripsi QLola.
+ */
+function extractTransactionDesc(rawDesc) {
+  if (!rawDesc) return '';
+
+  // Satukan multiline menjadi satu baris agar deskripsi tidak terpotong
+  // hanya karena baris pertama berisi tanggal saja.
+  let desc = String(rawDesc).replace(/\s+/g, ' ').trim();
+
+  // Hapus tanggal/jam di awal (dan tanda '-' setelahnya jika ada).
+  desc = desc.replace(LEADING_DATE_TIME_RE, '').replace(LEADING_DATE_RE, '').replace(/^[-–]\s*/, '');
+
+  // Hapus kode teller/user dan nominal di akhir.
+  desc = stripTellerAndAmount(desc);
+
+  return desc.trim();
+}
+
+/**
  * Ekstrak deskripsi transaksi murni dari kolom Deskripsi Buku Bank.
  */
 function extractBukuBankDesc(rawDesc) {
-  if (!rawDesc) return '';
-  // Ambil baris pertama jika multiline
-  let line = String(rawDesc).split(/\r?\n/).map(l => l.trim()).filter(Boolean)[0] || '';
-  // Hapus suffix teller dan nominal jika ada di baris yang sama, misal: " ... 0371897 - 250,000.00"
-  line = line.replace(/\s+\d{5,8}\s*-\s*[\d,.]+(?:\.00)?(?:\s+DIBAGI.*)?$/i, '');
-  return line.trim();
+  return extractTransactionDesc(rawDesc);
 }
 
 /**
@@ -123,6 +167,26 @@ function prepareBukuBank(bbData) {
 }
 
 /**
+ * Cocokkan core reference yang mungkin terpotong.
+ *
+ * Deskripsi Buku Bank dibatasi sekitar 112 karakter, sehingga referensi ESB
+ * di Buku Bank sering hanya berupa prefix dari referensi QLola. Kecocokan
+ * tetap mensyaratkan salah satu referensi menjadi prefix utuh dari yang lain
+ * (bukan sekadar berbagi awalan tanggal/jenis transaksi).
+ */
+function isCoreRefMatch(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+
+  // Minimal 30 karakter agar prefix umum seperti "ESB:APFT:000TP00F:"
+  // tidak dianggap cocok dengan transaksi lain.
+  return shorter.length >= 30 && longer.startsWith(shorter);
+}
+
+/**
  * Periksa apakah deskripsi QLola dan entri Buku Bank cocok.
  * @param {string} qlNorm - deskripsi QLola yang sudah dinormalisasi
  * @param {string} qlRef - core reference QLola
@@ -146,12 +210,46 @@ function isDescMatch(qlNorm, qlRef, bb) {
     return true;
   }
 
-  // 4. Core reference ID match
-  if (qlRef && bb.coreRef && qlRef === bb.coreRef) {
+  // 4. Core reference ID match (termasuk referensi yang terpotong)
+  if (isCoreRefMatch(qlRef, bb.coreRef)) {
     return true;
   }
 
   return false;
+}
+
+const EXCLUDED_NBMB_DESC = 'NBMB ARISTO RAMDHAN TO PRIMKOPASINDO LAP ESB:NBMB:0001500F';
+
+/**
+ * Periksa apakah baris DataQlola termasuk dalam kategori PENGECUALIAN.
+ * Mencakup baris yang diabaikan saat parsing (nominal <= 0 / mutasi debet,
+ * deskripsi kosong, baris total) serta kriteria pengecualian khusus.
+ *
+ * @returns {string|null} Alasan pengecualian, atau null jika transaksi normal.
+ */
+export function getExclusionReason(qlRow) {
+  if (qlRow.isIgnored) {
+    return qlRow.ignoreReason || 'Data diabaikan';
+  }
+
+  const normDesc = normalizeDesc(qlRow.deskripsi);
+  if (!normDesc) {
+    return 'Deskripsi kosong';
+  }
+
+  if (/\bSPAN\s*:\s*:\s*\S+/i.test(normDesc)) {
+    return 'Kriteria Pengecualian: SPAN';
+  }
+
+  if (normDesc.includes(EXCLUDED_NBMB_DESC)) {
+    return 'Kriteria Pengecualian: NBMB Primkopasindo';
+  }
+
+  if (/\bINTEREST ON ACCOUNT\b/.test(normDesc)) {
+    return 'Kriteria Pengecualian: Interest on Account';
+  }
+
+  return null;
 }
 
 /**
@@ -160,6 +258,25 @@ function isDescMatch(qlNorm, qlRef, bb) {
 function reconcileRow(qlRow, idx, preparedBB) {
   const qlDesc = qlRow.deskripsi;
   const qlNom = qlRow.nominal;
+
+  const exclusionReason = getExclusionReason(qlRow);
+  if (exclusionReason) {
+    return {
+      id: `REC-${idx + 1}`,
+      qlRow,
+      tanggal: qlRow.tanggal,
+      jamTran: qlRow.jamTran,
+      bbMatches: [],
+      status: 'PENGECUALIAN',
+      statusLabel: 'Pengecualian',
+      exclusionReason,
+      matchSource: null,
+      namaPenerima: '-',
+      nominal: qlNom,
+      deskripsi: qlDesc,
+    };
+  }
+
   const qlNorm = normalizeDesc(qlDesc);
   const qlRef = extractCoreRef(qlDesc);
 
@@ -260,14 +377,21 @@ function reconcileRow(qlRow, idx, preparedBB) {
 
 /**
  * Siapkan entri Blok Wanita (opsional) untuk pengecekan kedua.
- * Deskripsi Blok Wanita sudah dirapikan saat parsing, jadi cukup normalisasi.
+ *
+ * Sama seperti Buku Bank, deskripsi Blok Wanita perlu dibersihkan dari
+ * tanggal/jam di awal serta kode teller + nominal di akhir agar bisa
+ * dibandingkan dengan deskripsi QLola.
  */
 function prepareBlokWanita(bwData) {
-  return bwData.map(b => ({
-    ...b,
-    normDesc: normalizeDesc(b.deskripsi),
-    coreRef: extractCoreRef(b.deskripsi),
-  }));
+  return bwData.map(b => {
+    const cleanDesc = extractTransactionDesc(b.deskripsi);
+    return {
+      ...b,
+      cleanDesc,
+      normDesc: normalizeDesc(cleanDesc),
+      coreRef: extractCoreRef(b.deskripsi),
+    };
+  });
 }
 
 /**
@@ -365,6 +489,25 @@ function classifyWithBlokWanita(result) {
   }
 }
 
+function processBlokWanitaRow(result, preparedBW, stats, linked) {
+  if (result.status === 'PENGECUALIAN') return;
+
+  const check = checkBlokWanitaRow(result, preparedBW);
+  result.blokWanita = check;
+  classifyWithBlokWanita(result);
+
+  if (check.status === 'TERCATAT') {
+    stats.tercatat++;
+    stats.tercatatNominal += result.nominal || 0;
+  } else if (check.status === 'NOMINAL_BEDA') {
+    stats.nominalBeda++;
+  } else {
+    stats.tidakTercatat++;
+  }
+
+  for (const m of check.matches) linked.add(m._index);
+}
+
 /**
  * Terapkan pengecekan Blok Wanita ke seluruh hasil rekonsiliasi.
  * @returns {Object|null} meta ringkasan Blok Wanita
@@ -374,26 +517,10 @@ function applyBlokWanita(results, bwData) {
 
   const preparedBW = prepareBlokWanita(bwData);
   const linked = new Set();
-  let tercatat = 0;
-  let nominalBeda = 0;
-  let tidakTercatat = 0;
-  let tercatatNominal = 0;
+  const stats = { tercatat: 0, nominalBeda: 0, tidakTercatat: 0, tercatatNominal: 0 };
 
   for (const result of results) {
-    const check = checkBlokWanitaRow(result, preparedBW);
-    result.blokWanita = check;
-    classifyWithBlokWanita(result);
-
-    if (check.status === 'TERCATAT') {
-      tercatat++;
-      tercatatNominal += result.nominal || 0;
-    } else if (check.status === 'NOMINAL_BEDA') {
-      nominalBeda++;
-    } else {
-      tidakTercatat++;
-    }
-
-    for (const m of check.matches) linked.add(m._index);
+    processBlokWanitaRow(result, preparedBW, stats, linked);
   }
 
   const totalNominal = bwData.reduce((s, b) => s + (b.nominal || 0), 0);
@@ -402,10 +529,7 @@ function applyBlokWanita(results, bwData) {
     checked: true,
     totalRows: bwData.length,
     totalNominal,
-    tercatat,
-    nominalBeda,
-    tidakTercatat,
-    tercatatNominal,
+    ...stats,
     linkedRows: linked.size,
     unlinkedRows: bwData.length - linked.size,
   };
@@ -468,10 +592,7 @@ export async function reconcileAsync(qlData, bbData, { onProgress, signal, blokW
     if (hasBW) {
       const preparedBW = prepareBlokWanita(blokWanita);
       const linked = new Set();
-      let tercatat = 0;
-      let nominalBeda = 0;
-      let tidakTercatat = 0;
-      let tercatatNominal = 0;
+      const stats = { tercatat: 0, nominalBeda: 0, tidakTercatat: 0, tercatatNominal: 0 };
       lastYield = now();
 
       for (let i = 0; i < total; i++) {
@@ -481,20 +602,7 @@ export async function reconcileAsync(qlData, bbData, { onProgress, signal, blokW
           throw err;
         }
 
-        const check = checkBlokWanitaRow(results[i], preparedBW);
-        results[i].blokWanita = check;
-        classifyWithBlokWanita(results[i]);
-
-        if (check.status === 'TERCATAT') {
-          tercatat++;
-          tercatatNominal += results[i].nominal || 0;
-        } else if (check.status === 'NOMINAL_BEDA') {
-          nominalBeda++;
-        } else {
-          tidakTercatat++;
-        }
-
-        for (const m of check.matches) linked.add(m._index);
+        processBlokWanitaRow(results[i], preparedBW, stats, linked);
 
         if (i === total - 1 || now() - lastYield >= MAX_WORK_MS) {
           onProgress?.(Math.round(80 + ((i + 1) / total) * 20), i + 1, total, 'blok-wanita');
@@ -507,10 +615,7 @@ export async function reconcileAsync(qlData, bbData, { onProgress, signal, blokW
         checked: true,
         totalRows: blokWanita.length,
         totalNominal: blokWanita.reduce((s, b) => s + (b.nominal || 0), 0),
-        tercatat,
-        nominalBeda,
-        tidakTercatat,
-        tercatatNominal,
+        ...stats,
         linkedRows: linked.size,
         unlinkedRows: blokWanita.length - linked.size,
       };
@@ -529,13 +634,17 @@ function buildSummary(results, blokWanita = null) {
   let matchedCount = 0;
   let reviewCount = 0;
   let unmatchedCount = 0;
+  let pengecualianCount = 0;
   let totalNominal = 0;
   let matchedNominal = 0;
   let reviewNominal = 0;
   let unmatchedNominal = 0;
+  let pengecualianNominal = 0;
+  let pengecualianDebetNominal = 0;
 
   for (const r of results) {
-    const nominal = r.nominal || 0;
+    const isTotalRow = Boolean(r.qlRow?.isTotalRow);
+    const nominal = isTotalRow ? 0 : (r.nominal || 0);
     totalNominal += nominal;
 
     if (r.status === 'MATCHED') {
@@ -547,20 +656,31 @@ function buildSummary(results, blokWanita = null) {
     } else if (r.status === 'BELUM_DIAMBIL') {
       unmatchedCount++;
       unmatchedNominal += nominal;
+    } else if (r.status === 'PENGECUALIAN') {
+      pengecualianCount++;
+      pengecualianNominal += nominal;
+      if (!isTotalRow) {
+        pengecualianDebetNominal += r.qlRow?.mutasiDebet || 0;
+      }
     }
   }
 
-  const matchPct = results.length > 0 ? Math.round((matchedCount / results.length) * 100) : 0;
+  const activeCount = results.length - pengecualianCount;
+  const matchPct = activeCount > 0 ? Math.round((matchedCount / activeCount) * 100) : 0;
 
   return {
     totalTransaksi: results.length,
+    activeTransaksi: activeCount,
     matched: matchedCount,
     perluReview: reviewCount,
     belumDiambil: unmatchedCount,
+    pengecualian: pengecualianCount,
     totalNominal,
     matchedNominal,
     reviewNominal,
     unmatchedNominal,
+    pengecualianNominal,
+    pengecualianDebetNominal,
     matchPercentage: matchPct,
     blokWanita,
   };

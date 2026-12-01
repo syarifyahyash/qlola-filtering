@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useDeferredValue } from 'react';
-import { Search, X, CheckCircle2, AlertTriangle, Clock, ChevronDown, ChevronUp, FileSpreadsheet } from 'lucide-react';
+import { Search, X, CheckCircle2, AlertTriangle, Clock, Ban, ChevronDown, ChevronUp, FileSpreadsheet } from 'lucide-react';
 import { formatRupiah } from '../utils/normalizer';
-import { exportAllToExcel, exportBelumDiambilToExcel, exportPerluReviewToExcel, exportMatchedToExcel, exportToExcel, formatRowDateTime } from '../utils/exportReport';
+import { exportAllToExcel, exportBelumDiambilToExcel, exportPerluReviewToExcel, exportMatchedToExcel, exportPengecualianToExcel, exportToExcel, formatRowDateTime } from '../utils/exportReport';
 
 const STATUS_CONFIG = {
   MATCHED: {
@@ -21,6 +21,12 @@ const STATUS_CONFIG = {
     bgRow: 'bg-rose-50/30',
     badge: 'bg-rose-50 text-rose-700 border-rose-200',
     icon: <Clock className="w-3.5 h-3.5" />,
+  },
+  PENGECUALIAN: {
+    label: 'Pengecualian',
+    bgRow: 'bg-slate-50/70',
+    badge: 'bg-slate-100 text-slate-700 border-slate-300',
+    icon: <Ban className="w-3.5 h-3.5" />,
   },
 };
 
@@ -100,7 +106,9 @@ function ReconciliationTable({ results, activeFilter }) {
       haystack: [
         row.deskripsi,
         row.namaPenerima,
+        row.exclusionReason || '',
         String(row.nominal),
+        row.qlRow?.mutasiDebet ? String(row.qlRow.mutasiDebet) : '',
         row.matchSource ? (SOURCE_LABELS[row.matchSource] || '') : '',
         formatRowDateTime(row.tanggal || row.qlRow?.tanggal, row.jamTran || row.qlRow?.jamTran),
         row.blokWanita?.tanggalPenarikan || '',
@@ -118,6 +126,7 @@ function ReconciliationTable({ results, activeFilter }) {
         if (activeFilter === 'matched') return row.status === 'MATCHED';
         if (activeFilter === 'review') return row.status === 'PERLU_REVIEW';
         if (activeFilter === 'belum') return row.status === 'BELUM_DIAMBIL';
+        if (activeFilter === 'pengecualian') return row.status === 'PENGECUALIAN';
         return true; // 'all'
       })
       .filter(({ haystack }) => !q || haystack.includes(q))
@@ -131,6 +140,7 @@ function ReconciliationTable({ results, activeFilter }) {
     if (activeFilter === 'belum') return exportBelumDiambilToExcel(results);
     if (activeFilter === 'review') return exportPerluReviewToExcel(results);
     if (activeFilter === 'matched') return exportMatchedToExcel(results);
+    if (activeFilter === 'pengecualian') return exportPengecualianToExcel(results);
     return exportAllToExcel(results);
   };
 
@@ -218,17 +228,22 @@ function ReconciliationTable({ results, activeFilter }) {
 
                         {/* Deskripsi */}
                         <td className="py-3 px-3">
-                          <div className="font-mono text-xs text-slate-700 truncate max-w-[300px]" title={item.deskripsi}>
-                            {item.deskripsi}
+                          <div className="font-mono text-xs text-slate-700 truncate max-w-[300px]" title={item.deskripsi || '(Deskripsi kosong)'}>
+                            {item.deskripsi || <span className="italic text-slate-400">(Deskripsi kosong)</span>}
                           </div>
                         </td>
 
                         {/* Nominal */}
                         <td className="py-3 px-3 text-right font-bold font-mono whitespace-nowrap text-slate-900">
-                          {formatRupiah(item.nominal)}
+                          <div>{formatRupiah(item.nominal)}</div>
+                          {item.nominal === 0 && item.qlRow?.mutasiDebet > 0 && (
+                            <div className="text-[10px] font-normal text-slate-400">
+                              Debet: {formatRupiah(item.qlRow.mutasiDebet)}
+                            </div>
+                          )}
                         </td>
 
-                        {/* Nama Penerima */}
+                        {/* Nama Penerima / Alasan Pengecualian */}
                         <td className="py-3 px-3">
                           {item.status === 'MATCHED' && (
                             <span className="font-semibold text-slate-900">{item.namaPenerima}</span>
@@ -238,6 +253,9 @@ function ReconciliationTable({ results, activeFilter }) {
                           )}
                           {item.status === 'BELUM_DIAMBIL' && (
                             <span className="text-rose-400 italic text-xs">-</span>
+                          )}
+                          {item.status === 'PENGECUALIAN' && (
+                            <span className="text-slate-600 italic text-xs">{item.exclusionReason || 'Pengecualian'}</span>
                           )}
                         </td>
 
@@ -255,13 +273,31 @@ function ReconciliationTable({ results, activeFilter }) {
                         <tr className="bg-slate-50/80">
                           <td colSpan={6} className="px-6 py-4 border-t border-slate-200">
                             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                              Detail Transaksi
+                              Detail Transaksi {item.qlRow?._rowIndex ? `(Baris Excel #${item.qlRow._rowIndex})` : ''}
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                               <div>
                                 <span className="text-slate-400 block mb-1">Deskripsi Lengkap (QLola):</span>
-                                <span className="font-mono text-slate-800 break-all text-[11px]">{item.deskripsi}</span>
+                                <span className="font-mono text-slate-800 break-all text-[11px]">
+                                  {item.deskripsi || '(Deskripsi kosong)'}
+                                </span>
+                                {item.qlRow?.mutasiDebet > 0 && (
+                                  <div className="mt-1.5 text-[11px] text-slate-600 font-mono">
+                                    Mutasi Debet: <span className="font-semibold">{formatRupiah(item.qlRow.mutasiDebet)}</span>
+                                  </div>
+                                )}
                               </div>
+                              {item.status === 'PENGECUALIAN' && (
+                                <div>
+                                  <span className="text-slate-400 block mb-1">Alasan Pengecualian:</span>
+                                  <div className="bg-white rounded-xl border border-slate-200 p-2.5">
+                                    <div className="font-semibold text-slate-700">{item.exclusionReason || 'Pengecualian'}</div>
+                                    <div className="text-slate-500 text-[11px] mt-0.5">
+                                      Baris ini tidak diikutsertakan dalam pencocokan Buku Bank / Blok Wanita.
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
                               {item.bbMatches?.length > 0 && (
                                 <div>
                                   <span className="text-slate-400 block mb-1">Kecocokan di Buku Bank ({item.bbMatches.length}):</span>

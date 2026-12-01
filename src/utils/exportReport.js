@@ -246,6 +246,13 @@ function filterRecordsByMode(records, filterMode) {
       modeLabel: 'SudahDiklaim',
     };
   }
+  if (filterMode === 'pengecualian') {
+    return {
+      filtered: records.filter(r => r.status === 'PENGECUALIAN'),
+      reportTitle: 'DAFTAR MUTASI QLOLA PENGECUALIAN',
+      modeLabel: 'Pengecualian',
+    };
+  }
   return {
     filtered: records,
     reportTitle: 'DAFTAR MUTASI QLOLA - REKONSILIASI LENGKAP',
@@ -288,16 +295,19 @@ export async function exportToExcel(records, filterMode = 'belum', periodeText =
 
   const dataRows = dataToExport.map((item, idx) => {
     const tgl = formatRowDateTime(item.tanggal || item.qlRow?.tanggal, item.jamTran || item.qlRow?.jamTran);
+    const diambilOleh = item.status === 'PENGECUALIAN'
+      ? `[Pengecualian] ${item.exclusionReason || ''}`.trim()
+      : (item.namaPenerima && item.namaPenerima !== '-') ? item.namaPenerima : '';
     return [
       idx + 1,
       tgl,
       item.deskripsi || item.qlRow?.deskripsi || '',
       item.nominal ?? item.qlRow?.nominal ?? 0,
-      (item.namaPenerima && item.namaPenerima !== '-') ? item.namaPenerima : '',
+      diambilOleh,
     ];
   });
 
-  const totalNominal = dataToExport.reduce((s, r) => s + (Number(r.nominal) || 0), 0);
+  const totalNominal = dataToExport.reduce((s, r) => s + (r.qlRow?.isTotalRow ? 0 : (Number(r.nominal) || 0)), 0);
   const totalRow = ['TOTAL', '', '', totalNominal, ''];
   const totalRowIndex = headerRows.length + dataRows.length;
 
@@ -350,6 +360,11 @@ export function exportPerluReviewToExcel(records, periode, sheetTitle) {
 /** Shortcut export matched/sudah diklaim ke Excel */
 export function exportMatchedToExcel(records, periode, sheetTitle) {
   return exportToExcel(records, 'matched', periode, sheetTitle);
+}
+
+/** Shortcut export pengecualian ke Excel */
+export function exportPengecualianToExcel(records, periode, sheetTitle) {
+  return exportToExcel(records, 'pengecualian', periode, sheetTitle);
 }
 
 /** Shortcut export semua data ke Excel */

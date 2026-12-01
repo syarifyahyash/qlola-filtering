@@ -1,23 +1,27 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, Clock, Layers, Sparkles } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Clock, Ban, Layers, Sparkles } from 'lucide-react';
 import { formatRupiah } from '../utils/normalizer';
 
 function SummaryCards({ summary }) {
   const {
     totalTransaksi,
+    activeTransaksi = totalTransaksi,
     matched,
     perluReview,
     belumDiambil,
+    pengecualian = 0,
     totalNominal,
     matchedNominal,
     reviewNominal,
     unmatchedNominal,
+    pengecualianNominal = 0,
+    pengecualianDebetNominal = 0,
     matchPercentage,
     blokWanita,
   } = summary;
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
       {/* Total QLola */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
         <div className="flex items-center justify-between mb-3">
@@ -30,7 +34,9 @@ function SummaryCards({ summary }) {
         <div className="mt-3 h-1.5 bg-slate-100 rounded-full overflow-hidden">
           <div className="h-full bg-blue-500 rounded-full" style={{ width: `${matchPercentage}%` }} />
         </div>
-        <div className="text-[11px] text-slate-400 mt-1">{matchPercentage}% cocok</div>
+        <div className="text-[11px] text-slate-400 mt-1">
+          {matchPercentage}% cocok{pengecualian > 0 ? ` (${activeTransaksi.toLocaleString('id-ID')} aktif)` : ''}
+        </div>
       </div>
 
       {/* Cocok / Matched */}
@@ -84,9 +90,32 @@ function SummaryCards({ summary }) {
         </div>
       </div>
 
+      {/* Pengecualian */}
+      <div className={`col-span-2 sm:col-span-1 bg-white rounded-2xl p-4 sm:p-5 border shadow-xs ${pengecualian > 0 ? 'border-slate-300 bg-slate-50/40' : 'border-slate-200'}`}>
+        <div className="flex items-center justify-between mb-3">
+          <span className={`text-[11px] font-bold uppercase tracking-wider ${pengecualian > 0 ? 'text-slate-600' : 'text-slate-400'}`}>
+            Pengecualian
+          </span>
+          <Ban className={`w-4 h-4 ${pengecualian > 0 ? 'text-slate-500' : 'text-slate-400'}`} />
+        </div>
+        <div className={`text-2xl font-extrabold ${pengecualian > 0 ? 'text-slate-700' : 'text-slate-400'}`}>
+          {pengecualian.toLocaleString('id-ID')}
+        </div>
+        <div className={`text-xs mt-1 font-mono ${pengecualian > 0 ? 'text-slate-600' : 'text-slate-400'}`}>
+          {formatRupiah(pengecualianNominal)}
+        </div>
+        <div className="text-[11px] text-slate-400 mt-3 truncate" title={pengecualianDebetNominal > 0 ? `Debet: ${formatRupiah(pengecualianDebetNominal)}` : ''}>
+          {pengecualianDebetNominal > 0
+            ? `Debet: ${formatRupiah(pengecualianDebetNominal)}`
+            : pengecualian > 0
+              ? 'Diabaikan & kriteria khusus'
+              : 'Tidak ada'}
+        </div>
+      </div>
+
       {/* Ringkasan Blok Wanita (opsional) */}
       {blokWanita?.checked && (
-        <div className="col-span-2 lg:col-span-4 bg-white rounded-2xl border border-violet-200 p-4 sm:p-5 shadow-xs">
+        <div className="col-span-2 sm:col-span-3 lg:col-span-5 bg-white rounded-2xl border border-violet-200 p-4 sm:p-5 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2 flex-wrap">
               <Sparkles className="w-4 h-4 text-violet-500" />

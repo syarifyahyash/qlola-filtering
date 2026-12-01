@@ -1,9 +1,9 @@
 import React from 'react';
-import { Upload, CheckCircle2, AlertTriangle, Clock, RotateCcw, Printer } from 'lucide-react';
+import { Upload, CheckCircle2, AlertTriangle, Clock, Ban, RotateCcw, Printer } from 'lucide-react';
 import { printReport } from '../utils/exportReport';
 
 export default function Navbar({ activeTab, setActiveTab, summary, onReset }) {
-  const { matched, perluReview, belumDiambil, totalTransaksi } = summary;
+  const { matched, perluReview, belumDiambil, pengecualian = 0, totalTransaksi } = summary;
   const hasData = totalTransaksi > 0;
 
   const tabs = [
@@ -40,6 +40,13 @@ export default function Navbar({ activeTab, setActiveTab, summary, onReset }) {
       icon: <Clock className="w-3.5 h-3.5 text-rose-500" />,
       count: hasData ? belumDiambil : null,
       badgeClass: belumDiambil > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500',
+    },
+    {
+      key: 'pengecualian',
+      label: 'Pengecualian',
+      icon: <Ban className="w-3.5 h-3.5 text-slate-500" />,
+      count: hasData ? pengecualian : null,
+      badgeClass: pengecualian > 0 ? 'bg-slate-200 text-slate-700' : 'bg-slate-100 text-slate-500',
     },
   ];
 
