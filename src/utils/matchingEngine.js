@@ -328,6 +328,8 @@ function reconcileRow(qlRow, idx, preparedBB) {
       bbMatches: matches,
       status: 'PERLU_REVIEW',
       statusLabel: 'Perlu Review',
+      reviewReason: 'Beda Nominal (Buku Bank)',
+      reviewDetail: `Nominal QLola ${formatRupiah(qlNom)} vs Buku Bank ${formatRupiah(matched.nominal)}`,
       matchSource: 'BUKU_BANK',
       namaPenerima: `${matched.namaPenerima} (Nominal BB: ${formatRupiah(matched.nominal)})`,
       nominal: qlNom,
@@ -368,6 +370,8 @@ function reconcileRow(qlRow, idx, preparedBB) {
     bbMatches: matches,
     status: 'PERLU_REVIEW',
     statusLabel: 'Perlu Review',
+    reviewReason: 'Indikasi Terklaim Ganda / Multi-Voucher',
+    reviewDetail: `Ditemukan ${matches.length} voucher Buku Bank (total ${formatRupiah(sumNominalBB)} vs QLola ${formatRupiah(qlNom)})`,
     matchSource: 'BUKU_BANK',
     namaPenerima: matches.map(m => `${m.namaPenerima} (${formatRupiah(m.nominal)})`).join(' | '),
     nominal: qlNom,
@@ -484,6 +488,8 @@ function classifyWithBlokWanita(result) {
     const bwNominal = check.matches[0]?.nominal;
     result.status = 'PERLU_REVIEW';
     result.statusLabel = 'Perlu Review';
+    result.reviewReason = 'Beda Nominal (Blok Wanita)';
+    result.reviewDetail = `Nominal QLola ${formatRupiah(result.nominal)} vs Blok Wanita ${formatRupiah(bwNominal)}`;
     result.matchSource = 'BLOK_WANITA';
     result.namaPenerima = `Blok Wanita (Nominal BW: ${formatRupiah(bwNominal)})`;
   }

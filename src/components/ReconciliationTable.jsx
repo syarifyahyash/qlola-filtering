@@ -111,6 +111,8 @@ function ReconciliationTable({ results, activeFilter }) {
         row.deskripsi,
         row.namaPenerima,
         row.exclusionReason || '',
+        row.reviewReason || '',
+        row.reviewDetail || '',
         String(row.nominal),
         row.qlRow?.mutasiDebet ? String(row.qlRow.mutasiDebet) : '',
         row.matchSource ? (SOURCE_LABELS[row.matchSource] || '') : '',
@@ -268,7 +270,14 @@ function ReconciliationTable({ results, activeFilter }) {
                             <span className="font-semibold text-slate-900">{item.namaPenerima}</span>
                           )}
                           {item.status === 'PERLU_REVIEW' && (
-                            <span className="text-amber-700 font-medium text-xs">{item.namaPenerima}</span>
+                            <div className="space-y-0.5">
+                              <div className="text-amber-700 font-medium text-xs">{item.namaPenerima}</div>
+                              {item.reviewReason && (
+                                <div className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-100/80 text-amber-800 text-[10px] font-semibold">
+                                  {item.reviewReason}
+                                </div>
+                              )}
+                            </div>
                           )}
                           {item.status === 'BELUM_DIAMBIL' && (
                             <span className="text-rose-400 italic text-xs">-</span>
@@ -306,6 +315,17 @@ function ReconciliationTable({ results, activeFilter }) {
                                   </div>
                                 )}
                               </div>
+                              {item.status === 'PERLU_REVIEW' && (item.reviewReason || item.reviewDetail) && (
+                                <div>
+                                  <span className="text-slate-400 block mb-1">Alasan Perlu Review:</span>
+                                  <div className="bg-amber-50/70 rounded-xl border border-amber-200 p-2.5">
+                                    <div className="font-semibold text-amber-800">{item.reviewReason || 'Perlu Review'}</div>
+                                    {item.reviewDetail && (
+                                      <div className="text-amber-700 text-[11px] mt-0.5">{item.reviewDetail}</div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
                               {item.status === 'PENGECUALIAN' && (
                                 <div>
                                   <span className="text-slate-400 block mb-1">Alasan Pengecualian:</span>
