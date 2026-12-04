@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useDeferredValue } from 'react';
-import { Search, X, CheckCircle2, AlertTriangle, Clock, Ban, ChevronDown, ChevronUp, FileSpreadsheet } from 'lucide-react';
+import React, { useState, useMemo, useDeferredValue, useEffect } from 'react';
+import { Search, X, CheckCircle2, AlertTriangle, Clock, Ban, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { formatRupiah } from '../utils/normalizer';
 import { exportAllToExcel, exportBelumDiambilToExcel, exportPerluReviewToExcel, exportMatchedToExcel, exportPengecualianToExcel, exportToExcel, formatRowDateTime } from '../utils/exportReport';
 
@@ -91,9 +91,13 @@ const BW_CONFIG = {
   },
 };
 
+const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
+
 function ReconciliationTable({ results, activeFilter }) {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState(null);
+  const [pageSize, setPageSize] = useState(5);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Pencarian ditunda supaya mengetik tetap responsif untuk ribuan baris.
   const deferredSearch = useDeferredValue(search);
@@ -132,6 +136,21 @@ function ReconciliationTable({ results, activeFilter }) {
       .filter(({ haystack }) => !q || haystack.includes(q))
       .map(({ row }) => row);
   }, [indexed, activeFilter, deferredSearch]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setExpandedId(null);
+  }, [activeFilter, deferredSearch, results, pageSize]);
+
+  const totalRows = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+
+  const paginatedRows = useMemo(
+    () => filtered.slice(startIndex, startIndex + pageSize),
+    [filtered, startIndex, pageSize],
+  );
 
   const handleExport = () => {
     if (search.trim()) {
@@ -202,14 +221,14 @@ function ReconciliationTable({ results, activeFilter }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.length === 0 ? (
+              {paginatedRows.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-400 text-sm">
                     Tidak ada transaksi yang cocok dengan pencarian.
                   </td>
                 </tr>
               ) : (
-                filtered.map((item, idx) => {
+                paginatedRows.map((item, idx) => {
                   const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG.BELUM_DIAMBIL;
                   const isExpanded = expandedId === item.id;
                   return (
@@ -219,7 +238,7 @@ function ReconciliationTable({ results, activeFilter }) {
                         onClick={() => setExpandedId(isExpanded ? null : item.id)}
                       >
                         {/* No */}
-                        <td className="py-3 px-3 text-center text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                        <td className="py-3 px-3 text-center text-slate-400 font-mono text-[11px]">{startIndex + idx + 1}</td>
 
                         {/* Tanggal & Jam */}
                         <td className="py-3 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
@@ -350,6 +369,60 @@ function ReconciliationTable({ results, activeFilter }) {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Bar */}
+        {totalRows > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 bg-slate-50/70 text-xs text-slate-600 print:hidden">
+            <div className="flex items-center gap-3">
+              <span>
+                Menampilkan <span className="font-semibold text-slate-800">{(startIndex + 1).toLocaleString('id-ID')}</span>–
+                <span className="font-semibold text-slate-800">{Math.min(startIndex + pageSize, totalRows).toLocaleString('id-ID')}</span> dari{' '}
+                <span className="font-semibold text-slate-800">{totalRows.toLocaleString('id-ID')}</span> baris
+              </span>
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-slate-500">Baris:</span>
+                <select
+                  value={pageSize}
+                  onChange={e => setPageSize(Number(e.target.value))}
+                  aria-label="Jumlah baris per halaman"
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                >
+                  {PAGE_SIZE_OPTIONS.map(size => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+                aria-label="Halaman sebelumnya"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                Sebelumnya
+              </button>
+              <span className="px-2 font-medium text-slate-700">
+                Halaman <span className="font-semibold">{safePage}</span> dari <span className="font-semibold">{totalPages}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+                aria-label="Halaman berikutnya"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              >
+                Berikutnya
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
