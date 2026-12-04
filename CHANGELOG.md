@@ -4,6 +4,24 @@ Semua perubahan, penambahan fitur, perbaikan bug, dan optimasi performa pada pro
 
 ---
 
+## [0.3.0] - 2026-12-04
+
+### Ditambahkan (Added)
+- **Pagination Tabel Hasil Rekonsiliasi**:
+  - Menambahkan pagination pada semua tab hasil rekonsiliasi (*Semua*, *Cocok*, *Perlu Review*, *Belum Diambil*, dan *Pengecualian*) dengan pilihan `5`, `10`, `20`, `50`, dan `100` baris per halaman.
+- **Klasifikasi Alasan Status Perlu Review**:
+  - Menambahkan `reviewReason` dan `reviewDetail` untuk membedakan kasus *Beda Nominal (Buku Bank)*, *Indikasi Terklaim Ganda / Multi-Voucher*, dan *Beda Nominal (Blok Wanita)*.
+- **Riwayat Update di Aplikasi**:
+  - Menambahkan badge versi di `Navbar` dan modal `ChangelogModal` untuk melihat riwayat update langsung dari aplikasi.
+
+### Ditingkatkan (Changed & Optimized)
+- **Performa Render Tabel**:
+  - DOM tabel hanya merender baris pada halaman aktif sehingga tetap ringan untuk ribuan baris transaksi.
+- **Indeks Pencarian**:
+  - Kolom pencarian tabel kini turut mengindeks alasan dan detail *Perlu Review*.
+
+---
+
 ## [0.2.0] - 2026-11-22
 
 ### Ditambahkan (Added)

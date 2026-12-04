@@ -1,10 +1,32 @@
-import React from 'react';
-import { Upload, CheckCircle2, AlertTriangle, Clock, Ban, RotateCcw, Printer } from 'lucide-react';
+import React, { useState } from 'react';
+import { Upload, CheckCircle2, AlertTriangle, Clock, Ban, RotateCcw, Printer, History } from 'lucide-react';
 import { printReport } from '../utils/exportReport';
+import { LATEST_VERSION } from '../data/changelog';
+import ChangelogModal from './ChangelogModal';
+
+const CHANGELOG_SEEN_KEY = 'qlola_seen_changelog_version';
 
 export default function Navbar({ activeTab, setActiveTab, summary, onReset }) {
   const { matched, perluReview, belumDiambil, pengecualian = 0, totalTransaksi } = summary;
   const hasData = totalTransaksi > 0;
+  const [isChangelogOpen, setIsChangelogOpen] = useState(false);
+  const [hasUnseenUpdate, setHasUnseenUpdate] = useState(() => {
+    try {
+      return localStorage.getItem(CHANGELOG_SEEN_KEY) !== LATEST_VERSION;
+    } catch {
+      return false;
+    }
+  });
+
+  const handleOpenChangelog = () => {
+    setIsChangelogOpen(true);
+    setHasUnseenUpdate(false);
+    try {
+      localStorage.setItem(CHANGELOG_SEEN_KEY, LATEST_VERSION);
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+  };
 
   const tabs = [
     {
@@ -72,6 +94,18 @@ export default function Navbar({ activeTab, setActiveTab, summary, onReset }) {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={handleOpenChangelog}
+              title="Riwayat Update Aplikasi"
+              className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-xl border border-slate-200 transition-colors"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>v{LATEST_VERSION}</span>
+              {hasUnseenUpdate && (
+                <span className="w-2 h-2 rounded-full bg-blue-600" aria-label="Update baru tersedia" />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={printReport}
               title="Print Laporan"
               className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
@@ -116,6 +150,7 @@ export default function Navbar({ activeTab, setActiveTab, summary, onReset }) {
           ))}
         </div>
       </div>
+      <ChangelogModal isOpen={isChangelogOpen} onClose={() => setIsChangelogOpen(false)} />
     </header>
   );
 }
