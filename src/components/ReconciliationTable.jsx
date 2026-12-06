@@ -93,6 +93,37 @@ const BW_CONFIG = {
 
 const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
 
+const PETUGAS_PALETTE = [
+  'bg-sky-50 text-sky-700 border-sky-200',
+  'bg-emerald-50 text-emerald-700 border-emerald-200',
+  'bg-amber-50 text-amber-700 border-amber-200',
+  'bg-violet-50 text-violet-700 border-violet-200',
+  'bg-rose-50 text-rose-700 border-rose-200',
+  'bg-teal-50 text-teal-700 border-teal-200',
+  'bg-indigo-50 text-indigo-700 border-indigo-200',
+  'bg-orange-50 text-orange-700 border-orange-200',
+  'bg-cyan-50 text-cyan-700 border-cyan-200',
+  'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200',
+];
+
+function getPetugasBadgeStyle(name) {
+  const key = (name || '').trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return PETUGAS_PALETTE[hash % PETUGAS_PALETTE.length];
+}
+
+function getPetugasList(item) {
+  if (item.status !== 'MATCHED' && item.status !== 'PERLU_REVIEW') return [];
+  return [...new Set((item.bbMatches || []).map(bb => (bb.userInput || '').trim()).filter(Boolean))];
+}
+
+function getPetugasLabel(item) {
+  return getPetugasList(item).join(', ');
+}
+
 function ReconciliationTable({ results, activeFilter }) {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState(null);
@@ -113,6 +144,7 @@ function ReconciliationTable({ results, activeFilter }) {
         row.exclusionReason || '',
         row.reviewReason || '',
         row.reviewDetail || '',
+        getPetugasLabel(row),
         String(row.nominal),
         row.qlRow?.mutasiDebet ? String(row.qlRow.mutasiDebet) : '',
         row.matchSource ? (SOURCE_LABELS[row.matchSource] || '') : '',
@@ -219,13 +251,14 @@ function ReconciliationTable({ results, activeFilter }) {
                 <th className="py-3 px-3 min-w-[260px]">Deskripsi QLola</th>
                 <th className="py-3 px-3 min-w-[120px] text-right">Nominal</th>
                 <th className="py-3 px-3 min-w-[200px]">Nama Penerima</th>
+                <th className="py-3 px-3 min-w-[130px]">Petugas</th>
                 <th className="py-3 px-3 w-40 text-center">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400 text-sm">
+                  <td colSpan={7} className="py-10 text-center text-slate-400 text-sm">
                     Tidak ada transaksi yang cocok dengan pencarian.
                   </td>
                 </tr>
@@ -287,6 +320,26 @@ function ReconciliationTable({ results, activeFilter }) {
                           )}
                         </td>
 
+                        {/* Petugas */}
+                        <td className="py-3 px-3">
+                          {(() => {
+                            const petugasList = getPetugasList(item);
+                            if (petugasList.length === 0) return <span className="text-slate-300 text-xs">-</span>;
+                            return (
+                              <div className="flex flex-wrap gap-1">
+                                {petugasList.map(name => (
+                                  <span
+                                    key={name}
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-semibold ${getPetugasBadgeStyle(name)}`}
+                                  >
+                                    {name}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
+                        </td>
+
                         {/* Status */}
                         <td className="py-3 px-3 text-center">
                           <div className="flex items-center justify-center gap-1">
@@ -299,7 +352,7 @@ function ReconciliationTable({ results, activeFilter }) {
                       {/* Expanded row: detail BukuBank matches */}
                       {isExpanded && (
                         <tr className="bg-slate-50/80">
-                          <td colSpan={6} className="px-6 py-4 border-t border-slate-200">
+                          <td colSpan={7} className="px-6 py-4 border-t border-slate-200">
                             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                               Detail Transaksi {item.qlRow?._rowIndex ? `(Baris Excel #${item.qlRow._rowIndex})` : ''}
                             </div>
@@ -343,7 +396,14 @@ function ReconciliationTable({ results, activeFilter }) {
                                   {item.bbMatches.map((bb, bi) => (
                                     <div key={bi} className="bg-white rounded-xl border border-slate-200 p-2.5 mb-1.5">
                                       <div className="font-semibold text-slate-900">{bb.namaPenerima || '(Nama kosong)'}</div>
-                                      <div className="text-slate-500 text-[11px]">Voucher: {bb.nomorVoucher}</div>
+                                      <div className="flex flex-wrap items-center gap-1.5 text-slate-500 text-[11px] mt-0.5">
+                                        <span>Voucher: {bb.nomorVoucher || '-'}</span>
+                                        {bb.userInput && (
+                                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${getPetugasBadgeStyle(bb.userInput)}`}>
+                                            Petugas: {bb.userInput}
+                                          </span>
+                                        )}
+                                      </div>
                                     </div>
                                   ))}
                                 </div>

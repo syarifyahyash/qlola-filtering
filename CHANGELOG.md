@@ -4,6 +4,23 @@ Semua perubahan, penambahan fitur, perbaikan bug, dan optimasi performa pada pro
 
 ---
 
+## [0.4.1] - 2026-12-06
+
+### Ditingkatkan (Changed & Optimized)
+- **Badge Pewarnaan Border Kolom Petugas**:
+  - Setiap nama petugas pada kolom **Petugas** maupun pada detail baris yang di-expand (`Kecocokan di Buku Bank`) kini memiliki warna border dan latar belakang yang berbeda secara konsisten berdasarkan nama petugasnya (menggunakan palet warna deterministik), sehingga mudah membedakan penanggung jawab antar baris.
+
+---
+
+## [0.4.0] - 2026-12-06
+
+### Ditambahkan (Added)
+- **Kolom Petugas (User Input BukuBank)**:
+  - Menambahkan kolom **Petugas** pada tabel hasil rekonsiliasi yang diambil dari kolom D (`userInput`) file Excel BukuBank untuk transaksi berstatus **Cocok** dan **Perlu Review** (status *Belum Diambil* dan *Pengecualian* tidak menampilkan petugas).
+  - Menampilkan nama petugas pada detail transaksi yang di-expand (`Kecocokan di Buku Bank`) dan mengindeks nama petugas ke dalam kolom pencarian tabel.
+
+---
+
 ## [0.3.0] - 2026-12-04
 
 ### Ditambahkan (Added)

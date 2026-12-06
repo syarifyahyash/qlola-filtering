@@ -1,6 +1,35 @@
-export const LATEST_VERSION = '0.3.0';
+export const LATEST_VERSION = '0.4.1';
 
 export const CHANGELOG_ENTRIES = [
+  {
+    version: '0.4.1',
+    date: '2026-12-06',
+    title: 'Pewarnaan Border Badge Kolom Petugas',
+    sections: [
+      {
+        type: 'changed',
+        label: 'Ditingkatkan',
+        items: [
+          'Setiap nama petugas pada kolom Petugas maupun pada detail baris yang di-expand kini memiliki warna border dan latar belakang yang berbeda secara konsisten berdasarkan nama petugasnya, sehingga mudah membedakan penanggung jawab antar transaksi.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-06',
+    title: 'Kolom Petugas (User Input BukuBank)',
+    sections: [
+      {
+        type: 'added',
+        label: 'Ditambahkan',
+        items: [
+          'Kolom Petugas pada tabel hasil rekonsiliasi yang diambil dari kolom D (user input) file Excel BukuBank untuk transaksi berstatus Cocok dan Perlu Review.',
+          'Nama petugas juga ditampilkan pada detail Kecocokan di Buku Bank saat baris di-expand dan dapat dicari melalui kolom pencarian tabel.',
+        ],
+      },
+    ],
+  },
   {
     version: '0.3.0',
     date: '2026-12-04',
